@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Database V9 — Entity Viewer & Manager</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #131922;
+      --surface-2: #1b2430;
+      --surface-3: #243040;
+      --text: #e6edf3;
+      --muted: #9aa7b6;
+      --accent: #58a6ff;
+      --gold: #d29922;
+      --ok: #3fb950;
+      --danger: #f85149;
+      --border: #2a3441;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 15, 20, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px 10px;
+    }
+    .header-top {
+      max-width: 1120px;
+      margin: 0 auto 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h1 span.count {
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-weight: 500;
+    }
+    .toolbar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button, select, input, textarea {
+      font-family: inherit;
+      font-size: 0.9rem;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+    }
+    button {
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: var(--surface-3); border-color: #3c4a5c; }
+    button.primary {
+      background: #1f6feb;
+      border-color: #388bfd;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover { background: #388bfd; }
+    button.danger { color: var(--danger); }
+    button.active-pill {
+      background: rgba(88, 166, 255, 0.18);
+      border-color: var(--accent);
+      color: #b7d7ff;
+    }
+    .controls {
+      max-width: 1120px;
+      margin: 0 auto 8px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .controls input[type="search"] { flex: 1 1 220px; }
+    .pills {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+    }
+    .pill {
+      white-space: nowrap;
+      font-size: 0.8rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    main {
+      max-width: 1120px;
+      margin: 14px auto;
+      padding: 0 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-top {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 12px;
+      padding: 12px;
+      align-items: start;
+    }
+    .thumb {
+      width: 112px;
+      height: 82px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #1b2430 0%, #10161e 100%);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      padding: 6px;
+      cursor: pointer;
+      overflow: hidden;
+      position: relative;
+    }
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 7px;
+      display: block;
+    }
+    .thumb .gif-badge {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      background: rgba(11, 15, 20, 0.85);
+      color: var(--ok);
+      border: 1px solid var(--ok);
+      font-size: 0.62rem;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+    .card-title { font-weight: 700; font-size: 1rem; margin: 0 0 2px; }
+    .sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+    .badges { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+    .badge {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.tier-mythic { color: #d2a8ff; border-color: #493860; }
+    .badge.tier-historical_chronicle { color: #79c0ff; border-color: #294666; }
+    .badge.tier-folklore_report { color: #f2cc60; border-color: #54461d; }
+    .badge.tier-disputed_physical { color: #ffa657; border-color: #5e3c1b; }
+    .badge.tier-debunked { color: #ff7b72; border-color: #5e2624; }
+    .badge.gif-ready { color: var(--ok); border-color: #234c2b; }
+    .badge.gif-draft { color: var(--gold); border-color: #54461d; }
+    .card-actions {
+      display: flex;
+      gap: 6px;
+      padding: 0 12px 12px;
+    }
+    .card-actions button { flex: 1; font-size: 0.82rem; padding: 6px 8px; }
+    .details {
+      display: none;
+      padding: 10px 12px 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      background: rgba(11, 15, 20, 0.35);
+    }
+    .details.open { display: block; }
+    .details h3 {
+      margin: 10px 0 4px;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--accent);
+    }
+    .details h3:first-child { margin-top: 0; }
+    .details p { margin: 0 0 6px; }
+    .details ul { margin: 3px 0 6px 18px; padding: 0; }
+    .testimonial {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 6px;
+    }
+    .testimonial a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .testimonial a:hover { text-decoration: underline; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgba(0, 0, 0, 0.78);
+      z-index: 50;
+      padding: 14px;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: 100%;
+      max-width: 620px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .modal h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .form-full { grid-column: 1 / -1; }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    textarea { min-height: 68px; resize: vertical; }
+    .lightbox-media {
+      width: 100%;
+      min-height: 220px;
+      max-height: 420px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      margin-bottom: 10px;
+      padding: 10px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .lightbox-media img { max-width: 100%; max-height: 400px; border-radius: 8px; }
+    .t-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
+      margin-top: 6px;
+      background: var(--surface-2);
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .t-row .full { grid-column: 1 / -1; }
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .t-row { grid-template-columns: 1fr; }
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <h1>The Database V9 <span id="countBadge" class="count">0 entries</span></h1>
+      <div class="toolbar">
+        <button class="primary" onclick="openEditor(null)">+ Add Entity</button>
+        <button onclick="exportJson()">Export JSON</button>
+        <button onclick="document.getElementById('importFile').click()">Import JSON</button>
+        <input id="importFile" type="file" accept=".json,application/json" style="display:none" />
+      </div>
+    </div>
+    <div class="controls">
+      <input id="search" type="search" placeholder="Search name, alias, region, lore, sensory markers..." />
+      <select id="tierFilter">
+        <option value="all">All Evidentiary Tiers</option>
+        <option value="mythic">Mythic</option>
+        <option value="historical_chronicle">Historical Chronicle</option>
+        <option value="folklore_report">Folklore Report</option>
+        <option value="disputed_physical">Disputed Physical</option>
+        <option value="debunked">Debunked</option>
+      </select>
+      <button id="gifOnlyBtn">GIF Ready Only</button>
+    </div>
+    <div id="sectionPills" class="pills"></div>
+  </header>
+
+  <main id="list"></main>
+
+  <!-- Lightbox Modal -->
+  <div id="lightboxBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeLightbox()">
+    <div class="modal">
+      <h2 id="lbTitle">Entity Media</h2>
+      <div id="lbMedia" class="lightbox-media"></div>
+      <div id="lbMeta" style="font-size:0.85rem; color:var(--muted); margin-bottom:10px;"></div>
+      <div id="lbMotion" style="font-size:0.85rem; background:var(--surface-2); padding:10px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px;"></div>
+      <div style="display:flex; justify-content:space-between; gap:8px;">
+        <button id="lbToggleBtn" onclick="toggleLightboxMode()">Switch to GIF Slot</button>
+        <button onclick="closeLightbox()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Entity Modal -->
+  <div id="editorBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeEditor()">
+    <div class="modal">
+      <h2 id="edTitle">Add New Entity</h2>
+      <form id="editorForm" class="form-grid">
+        <label>Name *<input id="fName" required /></label>
+        <label>Aliases (comma-separated)<input id="fAliases" placeholder="e.g. Qinglong, Azure Dragon" /></label>
+        <label>Section
+          <select id="fSection">
+            <option>01 Cosmic & Deified</option>
+            <option>02 Folklore & Cryptids</option>
+            <option>03 Shamanic & Animistic</option>
+            <option>04 Exo-Terrestrial</option>
+            <option>05 Altered States</option>
+            <option>06 Mythological Realms</option>
+            <option>07 Angelic & Messengers</option>
+            <option>08 Misattributed Remains</option>
+            <option>09 Primordial Chaos Beasts</option>
+          </select>
+        </label>
+        <label>Evidentiary Tier
+          <select id="fTier">
+            <option value="mythic">mythic</option>
+            <option value="historical_chronicle">historical_chronicle</option>
+            <option value="folklore_report">folklore_report</option>
+            <option value="disputed_physical">disputed_physical</option>
+            <option value="debunked">debunked</option>
+          </select>
+        </label>
+        <label>Tradition / Belief System<input id="fTradition" /></label>
+        <label>Region<input id="fRegion" /></label>
+        <label>Era<input id="fEra" /></label>
+        <label>Realm / Habitat<input id="fRealm" /></label>
+        <label class="form-full">Physical Description<textarea id="fDesc"></textarea></label>
+        <label class="form-full">Role / Archetype & Cultural Significance<textarea id="fCulture"></textarea></label>
+        <label>Poster Image URL / Path<input id="fPoster" placeholder="https://... or local path" /></label>
+        <label>GIF URL / Path<input id="fGif" placeholder="https://... .gif" /></label>
+        <label>GIF Status
+          <select id="fGifStatus">
+            <option value="none">none</option>
+            <option value="draft">draft</option>
+            <option value="ready">ready</option>
+          </select>
+        </label>
+        <label>Planned GIF Motion Prompt<input id="fMotion" placeholder="Subtle looping mist, glowing eyes..." /></label>
+        <label>Sensory Markers (comma-separated)<input id="fSensory" placeholder="Ozone odor, static, dread" /></label>
+        <label>Physical Correlates (comma-separated)<input id="fPhysical" placeholder="Waterspouts, owls, REM atonia" /></label>
+
+        <div class="form-full" style="border-top:1px solid var(--border); padding-top:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:0.88rem; color:var(--accent);">Witness Testimonials & Sources</strong>
+            <button type="button" onclick="addTestimonialRow()">+ Add Link</button>
+          </div>
+          <div id="tContainer"></div>
+        </div>
+
+        <div class="form-full" style="display:flex; justify-content:space-between; gap:8px; margin-top:8px;">
+          <button type="button" id="deleteBtn" class="danger" style="display:none;" onclick="deleteCurrent()">Delete Entity</button>
+          <div style="display:flex; gap:8px; margin-left:auto;">
+            <button type="button" onclick="closeEditor()">Cancel</button>
+            <button type="submit" class="primary">Save Entity</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "database_v9_all100_v1";
+    const SECTIONS = [
+      "All",
+      "01 Cosmic & Deified",
+      "02 Folklore & Cryptids",
+      "03 Shamanic & Animistic",
+      "04 Exo-Terrestrial",
+      "05 Altered States",
+      "06 Mythological Realms",
+      "07 Angelic & Messengers",
+      "08 Misattributed Remains",
+      "09 Primordial Chaos Beasts"
+    ];
+
+    const SEED_ENTITIES = [{"id": "yahweh-god", "name": "Yahweh / God", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Judaism / Christianity", "region": "Middle East / Global", "era": "", "realm": "Heaven (The transcendent, eternal abode of the divine and the righteous)", "media": {"poster_image": "01 - Yahweh - God.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Slow golden light pulsing from a burning bush and storm clouds."}, "lore": {"physical_description": "Formless spirit; symbolically depicted as a burning bush, pillar of fire/cloud, or an elder statesman in art.", "cultural_significance": "Supreme Creator. Monotheistic, omnipotent creator of the universe; source of moral law."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "jesus-christ", "name": "Jesus Christ", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Christianity", "region": "Middle East / Global", "era": "", "realm": "Heaven / Earthly Realm (The divine abode and the physical world of humanity)", "media": {"poster_image": "01 - Jesus Christ.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Warm golden sunbeams slowly shifting behind flowing robes."}, "lore": {"physical_description": "Historically a Middle-Eastern man; commonly depicted in art with long brown hair, a beard, and flowing robes.", "cultural_significance": "Savior / Logos. Son of God, incarnate word, redeemer of humanity."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "satan-lucifer", "name": "Satan / Lucifer", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Christianity", "region": "Middle East / Global", "era": "", "realm": "Hell / The Underworld (A subterranean realm of punishment and separation from God)", "media": {"poster_image": "01 - Satan - Lucifer.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Drifting embers and dark smoke swirling around vast wings."}, "lore": {"physical_description": "Fallen angel of light, a serpent, or popularly depicted as a red, horned, hooved figure with bat wings.", "cultural_significance": "The Adversary / Fallen Angel. Archetype of rebellion, temptation, and absolute evil."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "metatron", "name": "Metatron", "aliases": ["Scribe of God"], "section": "01 Cosmic & Deified", "tradition": "Judaism (Kabbalah)", "region": "Middle East", "era": "", "realm": "Seventh Heaven (Araboth) (The highest, most sacred level of heaven holding the divine throne)", "media": {"poster_image": "01 - Metatron.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Golden flames ripple along 36 pairs of wings as sacred geometry rotates slowly."}, "lore": {"physical_description": "A towering, immensely powerful angel of fire with 36 pairs of wings and countless eyes.", "cultural_significance": "Archangel / Scribe of God. Records the deeds of humanity; highest of the angels in mystic lore."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "allah", "name": "Allah", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Islam", "region": "Middle East / Global", "era": "", "realm": "Transcendent / Jannah (Heaven) (An eternal paradise of peace and unimaginable divine reward)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Aniconic / calligraphy or pure geometric light only."}, "lore": {"physical_description": "Strictly formless and without physical attributes; depicting Allah visually is forbidden.", "cultural_significance": "Supreme Creator. The absolute, singular, merciful God without partners."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "jibril-gabriel", "name": "Jibril (Gabriel)", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Islam", "region": "Middle East / Global", "era": "", "realm": "Heaven (The transcendent, eternal abode of the divine)", "media": {"poster_image": "01 - Jibril - Gabriel.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Immense pearl-and-ruby wings gently shimmering across the sky."}, "lore": {"physical_description": "An immense being with 600 wings that cover the horizon, dripping with pearls and rubies.", "cultural_significance": "Archangel of Revelation. Messenger who delivered the Quran to the Prophet Muhammad."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "zeus-jupiter", "name": "Zeus / Jupiter", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Greek / Roman Mythology", "region": "Ancient Mediterranean", "era": "", "realm": "Mount Olympus (A celestial, cloud-veiled mountain palace of the gods)", "media": {"poster_image": "01 - Zeus - Jupiter.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Crackling lightning arcs across Olympus storm clouds beside the golden eagle."}, "lore": {"physical_description": "A muscular, bearded older man wielding a lightning bolt, often accompanied by an eagle.", "cultural_significance": "King of Gods, Thunder. Represents patriarchal authority and the chaotic power of nature."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "athena-minerva", "name": "Athena / Minerva", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Greek / Roman Mythology", "region": "Ancient Mediterranean", "era": "", "realm": "Mount Olympus (A celestial, cloud-veiled mountain palace of the gods)", "media": {"poster_image": "01 - Athena - Minerva.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Clouds drifting past marble pillars as cape and plumage sway softly."}, "lore": {"physical_description": "A stately woman wearing armor, a crested helmet, carrying a shield (Aegis) and spear.", "cultural_significance": "Goddess of Wisdom & Strategy. Archetype of civilization, intellect, and strategic warfare."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "hades-pluto", "name": "Hades / Pluto", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Greek / Roman Mythology", "region": "Ancient Mediterranean", "era": "", "realm": "The Underworld (A shadowy subterranean realm where all souls go after death)", "media": {"poster_image": "01 - Hades - Pluto.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Blue soul-lanterns swaying gently amidst subterranean mist."}, "lore": {"physical_description": "A stern, bearded man often holding a bident, wearing the Helm of Darkness.", "cultural_significance": "God of the Underworld. Ruler of the dead and distributor of earthly wealth."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "ahura-mazda", "name": "Ahura Mazda", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Zoroastrianism (Persian)", "region": "Ancient Persia", "era": "", "realm": "Garothman (House of Song / Heaven) (A realm of eternal light, joy, and divine harmony)", "media": {"poster_image": "01 - Ahura Mazda.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Radiant golden light pulsing behind the winged Faravahar sun disk."}, "lore": {"physical_description": "Formless, but culturally represented as a bearded man rising from a winged sun disk (Faravahar).", "cultural_significance": "Supreme Creator of Light. Embodies truth, cosmic order, and absolute goodness."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "angra-mainyu", "name": "Angra Mainyu", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Zoroastrianism (Persian)", "region": "Ancient Persia", "era": "", "realm": "Duzakh (Hell / House of Lies) (A dark, foul, and abysmal realm of punishment)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Often formless, depicted as a shadowy, chaotic, or serpentine presence of darkness.", "cultural_significance": "Destructive Spirit. The ultimate source of chaos, evil, and falsehood."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "jade-emperor", "name": "Jade Emperor", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Chinese Folk Religion / Daoism", "region": "China", "era": "", "realm": "Tian (Heaven) (The celestial sphere administering the cosmos via divine bureaucracy)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A dignified emperor wearing traditional royal Chinese robes and a flat-topped crown with beaded fringes.", "cultural_significance": "Ruler of Heaven. Administers the cosmos and human realm through a heavenly bureaucracy."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "guanyin", "name": "Guanyin", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Chinese Buddhism", "region": "East Asia", "era": "", "realm": "Mount Putuo / Pure Land (A sacred, enlightened realm free from worldly suffering)", "media": {"poster_image": "01 - Guanyin.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Soft mist and glowing lotus petals drifting around radiant robes."}, "lore": {"physical_description": "A serene woman in flowing white robes, sometimes depicted with a thousand arms and eyes.", "cultural_significance": "Bodhisattva of Compassion. Hears the cries of the world; archetype of infinite mercy."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "ra", "name": "Ra", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Ancient Egyptian", "region": "Egypt", "era": "", "realm": "The Sky / Duat (The celestial heavens by day and the perilous underworld by night)", "media": {"poster_image": "Ra.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Solar disk blazes softly above the falcon crown as golden river light shimmers."}, "lore": {"physical_description": "A man with the head of a falcon, wearing a sun disk surrounded by a cobra on his head.", "cultural_significance": "Sun God / Creator. Bringer of life and light; ruler of the cosmic order (Ma'at)."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "osiris", "name": "Osiris", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Ancient Egyptian", "region": "Egypt", "era": "", "realm": "Duat (The Underworld) (A magical, perilous realm of the dead and rebirth)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A green-skinned mummified man wearing the Atef crown, holding a crook and flail.", "cultural_significance": "Lord of the Underworld. God of the dead, resurrection, and agricultural fertility."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "brahma", "name": "Brahma", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Hinduism", "region": "India (Vedic to Modern)", "era": "", "realm": "Satyaloka (The highest, purest planetary realm of truth and eternal existence)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A four-faced, four-armed man with red skin, riding a swan and holding sacred texts and prayer beads.", "cultural_significance": "The Creator. Represents the cosmic mind and the force of creation in the universe."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "vishnu", "name": "Vishnu", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Hinduism", "region": "India (Vedic to Modern)", "era": "", "realm": "Vaikuntha (The supreme, blissful spiritual realm free from material anxiety)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A blue-skinned man with four arms holding a conch, discus, mace, and lotus, often resting on a giant serpent.", "cultural_significance": "The Preserver. Maintains cosmic order (Dharma); embodies divine protection and preservation."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "shiva", "name": "Shiva", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Hinduism", "region": "India (Vedic to Modern)", "era": "", "realm": "Mount Kailash (A sacred, snowy Himalayan peak representing spiritual center and asceticism)", "media": {"poster_image": "Shiva.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Snow mist drifts around Mount Kailash as faint aurora light glows behind the crescent moon."}, "lore": {"physical_description": "A blue-throated or ash-smeared ascetic with a third eye, matted hair, a crescent moon, and a snake around his neck.", "cultural_significance": "The Destroyer / Transformer. Represents the cyclical nature of time, destruction, and creation."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "durga-devi", "name": "Durga / Devi", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Hinduism", "region": "India (Vedic to Modern)", "era": "", "realm": "Manidweepa (An island of jewels, the supreme, invincible celestial fortress of the Goddess)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A beautiful, multi-armed woman riding a lion or tiger, holding weapons in each hand.", "cultural_significance": "The Divine Mother / Warrior Goddess. Represents feminine power (Shakti), protection against evil, and divine wrath."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "ganesha", "name": "Ganesha", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Hinduism", "region": "India (Vedic to Modern)", "era": "", "realm": "Mount Kailash (A sacred Himalayan peak, home of Shiva's divine family)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A pot-bellied man with the head of an elephant with one broken tusk, often holding sweets.", "cultural_significance": "Remover of Obstacles. Archetype of wisdom, new beginnings, and intellectual prowess."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "quetzalcoatl", "name": "Quetzalcoatl", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Aztec / Mesoamerican", "region": "Pre-Columbian Mesoamerica", "era": "", "realm": "Ilhuicatl-Teoiztac (The highest, pristine celestial level of the Aztec cosmos)", "media": {"poster_image": "Quetzalcoatl.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Emerald feathers ripple in dawn wind over drifting temple mist."}, "lore": {"physical_description": "A massive, colorful feathered serpent, or a bearded man with a conical hat and wind jewel.", "cultural_significance": "Feathered Serpent, Creator. Associated with wind, Venus, dawn, and the establishment of culture."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "thor", "name": "Thor", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Norse Mythology", "region": "Ancient Scandinavia", "era": "", "realm": "Asgard (Thrudheim) (The fortified celestial enclosure of the Aesir gods)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A large, muscular, red-bearded warrior wielding the short-handled hammer Mjölnir.", "cultural_significance": "God of Thunder / Protector. Represents strength, protection of mankind, and the raw force of storms."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "odin", "name": "Odin", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Norse Mythology", "region": "Ancient Scandinavia", "era": "", "realm": "Asgard (Valhalla / Gladsheim)", "media": {"poster_image": "Odin.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Mist swirls around Gungnir while the two ravens shift slightly."}, "lore": {"physical_description": "One-eyed, bearded elder in a wide-brimmed hat and cloak, carrying the spear Gungnir, with two ravens (Huginn, Muninn).", "cultural_significance": "Allfather / God of Wisdom, War & Death. Sacrificed his eye for wisdom; represents knowledge, magic, and the inevitability of fate."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "loki", "name": "Loki", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Norse Mythology", "region": "Ancient Scandinavia", "era": "", "realm": "Asgard / Utgard", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A cunning, shapeshifting figure often appearing as an attractive but mischievous man; can take animal forms.", "cultural_significance": "Trickster / Agent of Chaos. Both companion and adversary to the Aesir; catalyzes major cosmic shifts including Ragnarök."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "freya", "name": "Freya", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Norse Mythology", "region": "Ancient Scandinavia", "era": "", "realm": "Asgard (Fólkvangr)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A radiant goddess wearing the necklace Brísingamen, riding a chariot pulled by two cats, sometimes in a falcon cloak.", "cultural_significance": "Goddess of Love, Fertility & Seidr Magic. Receives half of those slain in battle; archetype of beauty, sovereignty, and sorcery."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "amaterasu", "name": "Amaterasu", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Shintoism", "region": "Japan", "era": "", "realm": "Takamagahara (High Celestial Plain)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A radiant goddess emerging from the sun, associated with the sacred mirror Yata no Kagami.", "cultural_significance": "Sun Goddess / Supreme Deity. Ancestral deity of the Japanese Imperial family; source of light, order, and purity."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "susanoo", "name": "Susanoo", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Shintoism", "region": "Japan", "era": "", "realm": "Earth / Ne-no-Kuni (Underworld)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A tempestuous, heavily bearded warrior deity wielding the sword Kusanagi-no-Tsurugi.", "cultural_significance": "God of Storms & the Sea. Brother of Amaterasu; embodies chaotic natural fury turned heroic monster-slayer (Orochi)."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "shango", "name": "Shango", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Yoruba Religion / Ifá", "region": "West Africa / Diaspora", "era": "", "realm": "Orun (Heaven) / Oyo Kingdom", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A regal, fiery king wielding a double-headed axe (oshe), dressed in red and white.", "cultural_significance": "Orisha of Thunder, Lightning & Justice. Represents royal power, righteous wrath, virility, and cosmic justice."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "yemaya", "name": "Yemaya", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Yoruba Religion / Ifá", "region": "West Africa / Diaspora", "era": "", "realm": "The Ocean (Upper Waters)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A serene, maternal figure draped in flowing blue and white robes, adorned with shells and pearls.", "cultural_significance": "Orisha of the Ocean & Motherhood. Primordial mother of the Orishas; nurturer, protector, and embodiment of the sea's depths."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "oshun", "name": "Oshun", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Yoruba Religion / Ifá", "region": "West Africa / Diaspora", "era": "", "realm": "Freshwater Rivers & Streams", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A luminous woman draped in gold and yellow, carrying a brass fan, mirror, and honey jar.", "cultural_significance": "Orisha of Freshwater, Love & Fertility. Embodies beauty, diplomacy, sweetness, and the life-giving flow of rivers."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "the-dagda", "name": "The Dagda", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Celtic (Irish) Mythology", "region": "Ancient Ireland", "era": "", "realm": "Brú na Bóinne / Otherworld", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A massive, rustic father-figure wearing a short tunic, carrying a giant club and the Cauldron of Plenty.", "cultural_significance": "Father God / Druid King. Master of abundance, life and death, time, and harp magic."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "the-morrigan", "name": "The Morrigan", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Celtic (Irish) Mythology", "region": "Ancient Ireland", "era": "", "realm": "Battlefields / Otherworld", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Appears as a trio of women (or a single warrior queen) and frequently shapeshifts into a hooded crow or raven.", "cultural_significance": "Goddess of War, Fate & Sovereignty. Foretells doom and victory on the battlefield; archetype of transformation and sovereignty."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "perun", "name": "Perun", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Slavic Mythology", "region": "Eastern Europe", "era": "", "realm": "The Highest Sky / World Tree", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A bearded, rugged warrior riding a goat-drawn chariot, wielding an axe or thunderstones.", "cultural_significance": "Supreme God of Thunder & Sky. Defender of order and oaths against the underworld deity Veles."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "gautama-buddha", "name": "Gautama Buddha", "aliases": [], "section": "01 Cosmic & Deified", "tradition": "Buddhism", "region": "Ancient India / Global", "era": "", "realm": "Nirvana / Paranirvana", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A serene, meditating sage with elongated earlobes, the ushnisha (cranial bump), and saffron robes.", "cultural_significance": "Awakened One / Spiritual Teacher. Transcended the cycle of rebirth (samsara); archetype of enlightenment and liberation."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "djinn-jinn", "name": "Djinn (Jinn)", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "Islamic / Pre-Islamic Myth", "region": "Middle East / North Africa", "era": "", "realm": "The Unseen Realm (Al-Ghaib) / Mount Qaf (A parallel dimension overlapping the human world, often tied to a legendary emerald mountain)", "media": {"poster_image": "Djinn (Jinn).jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Smokeless fire embers swirl upward into twilight desert haze."}, "lore": {"physical_description": "Shapeshifters; can appear as humans, animals (dogs/snakes), black smoke, or fiery figures.", "cultural_significance": "Beings made of smokeless fire; can be good, evil, or neutral. Serves as an explanation for unseen forces, disease, and the unpredictable desert environment."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Desert dust devils", "heat mirages", "unexplained nocturnal sounds/illness"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "kitsune", "name": "Kitsune", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "Japanese Folklore", "region": "Japan", "era": "", "realm": "Earthly Realm / Spirit World (The natural physical world and its hidden supernatural counterpart)", "media": {"poster_image": "Kitsune.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Blue-gold foxfire orbs drift lazily through the moonlit forest."}, "lore": {"physical_description": "Foxes with up to nine tails; can shape-shift into beautiful human women or elderly men.", "cultural_significance": "Intelligent foxes with paranormal abilities, shape-shifting. Represents the duality of nature, trickster archetypes, and reverence for wildlife."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Foxes in rural farmland", "will-o'-the-wisps (kitsunebi)"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "wendigo", "name": "Wendigo", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "Algonquian Folklore", "region": "North America (Great Lakes)", "era": "", "realm": "Earthly Realm (Deep Forests) (The desolate, freezing wilderness of the physical world)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Emaciated, towering humanoid with ashen skin, glowing eyes, and sometimes antlers or a stag skull.", "cultural_significance": "Malevolent, cannibalistic spirit associated with winter. Acts as a cultural taboo against greed, selfishness, and cannibalism during harsh winters."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Severe winter famine", "isolation psychosis", "hypothermia-induced delirium"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "poltergeist", "name": "Poltergeist", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "European Folklore", "region": "Global (Western origins)", "era": "", "realm": "Earthly Realm (Haunted Locations) (Specific physical locations imprinted with intense emotional or traumatic energy)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Usually invisible; manifests as moving objects, knocking sounds, or chaotic physical energy.", "cultural_significance": "'Noisy ghost' known for physical disturbances. Often linked by psychologists to projected kinetic energy from emotional distress."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Infrasound", "settling structures", "electromagnetic anomalies", "psychological stress"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "cloud-dragon-long", "name": "Cloud Dragon (Lóng / Sky-Mist Variant)", "aliases": ["Qinglong", "Tiānlóng"], "section": "02 Folklore & Cryptids", "tradition": "Chinese Imperial Chronicles & Folklore", "region": "China (Ancient to Early 20th Century)", "era": "Ancient to Early 20th Century", "realm": "Sky / Storm Deck / Coastal-Estuarine Interface (Thunderheads, mountain mists, and waterspout funnels)", "media": {"poster_image": "Cloud Dragon (Long).jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Slow looping storm clouds drifting across iridescent scales, subtle pulse on the glowing pearl."}, "lore": {"physical_description": "Serpentine, horned, scaled body half-dissolved in swirling mist/clouds, often paired with a glowing sphere ('pearl'); reported with ozone or river-mud/fishy odor.", "cultural_significance": "Atmospheric/mythological variant of the Chinese lóng (weather-regulator, rain-bringer, Mandate-of-Heaven barometer). Logs waterspouts (lóngjuǎnfēng), roll/scud clouds, ball lightning/sprites, and sovereign omens across Zuo Zhuan, Hanshu, Taiping Guangji, and gazetteers."}, "analysis": {"sensory_markers": ["Ozone odor", "River-mud or fishy smell", "Dark funnel/coil geometry"], "physical_correlates": ["Waterspouts (lóngjuǎnfēng)", "roll/scud clouds", "ball lightning/sprites", "ozone/river-mud odors"], "evidentiary_tier": "historical_chronicle"}, "testimonials": [{"title": "Zuo Zhuan (513 BCE Jiang Dragon Account)", "url": "", "source_type": "primary_archive", "date_or_era": "513 BCE", "credibility_note": "Classical chronicle treating dragon sightings as rare natural fauna."}, {"title": "1934 Yingkou Incident (Shengjing Times)", "url": "", "source_type": "news_report", "date_or_era": "Aug 1934", "credibility_note": "Cross-referenced in Section 08; later linked to stranded baleen whale remains."}]}, {"id": "celtic-fae-fairies", "name": "Celtic Fae / Fairies", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "Celtic Folklore", "region": "Ireland / Britain / Europe", "era": "", "realm": "Tír na nÓg / The Otherworld (Hollow Hills & Forests)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Diminutive to human-sized ethereal beings with pointed ears, wild or archaic attire, sometimes luminous or winged.", "cultural_significance": "Trickster/liminal nature spirits bound by strict hospitality rules and iron aversions. Explains unexplained disappearances, changeling births, and shifting fortunes in wild landscapes."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Fairy rings (fungal circles)", "marsh gas", "liminal twilight misperception"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "banshee", "name": "Banshee", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "Irish Folklore", "region": "Ireland", "era": "", "realm": "Earthly Realm (Ancestral Lands & Rivers)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A pale, gaunt woman with long streaming hair, red eyes from weeping, dressed in a grey or white shroud.", "cultural_significance": "Wailing female spirit who foretells the death of a family member. Channels communal grief and anxiety around mortality and lineage."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Night-time wind howling", "screech owls", "foxes crying in darkness"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "scandinavian-troll", "name": "Scandinavian Troll", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "Norse / Scandinavian Folklore", "region": "Scandinavia", "era": "", "realm": "Deep Forests, Mountains & Caves", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Ranges from giant, boulder-like brutes to small, moss-covered forest dwellers with large noses and tails; turns to stone in sunlight.", "cultural_significance": "Territorial earth/stone spirits hostile to human encroachment and church bells. Embodies the raw, untamed hazards of Nordic wilderness and winter isolation."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Anthropomorphic glacial boulders", "jagged rock formations", "deep-forest shadows"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "vampire", "name": "Vampire", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "Slavic / European Folklore", "region": "Eastern Europe / Global", "era": "", "realm": "Earthly Realm (Graves & Nocturnal Ruins)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Pale, gaunt or bloated corpse-like humanoid with fangs, nocturnal habits, and an aversion to sunlight and garlic.", "cultural_significance": "Undead revenant feeding on the life force or blood of the living. Explains sudden wasting diseases (tuberculosis, porphyria), contagion, and fear of the dead returning."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Normal corpse decomposition (bloating, purging blood)", "porphyria", "rabies"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "ghoul", "name": "Ghoul", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "Arabic / Middle Eastern Folklore", "region": "Middle East", "era": "", "realm": "Deserts, Cemeteries & Ruins", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A monstrous, hyena-like or desiccated humanoid shapeshifter lurking in barren places.", "cultural_significance": "Grave-robbing, corpse-eating demon/undead entity. Taboo against desecrating the dead and warning against wandering alone in the desert."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Scavenging hyenas/jackals", "desert mirages", "grave disturbances"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "jiangshi", "name": "Jiangshi", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "Chinese Folklore", "region": "China", "era": "", "realm": "Earthly Realm (Abandoned Tombs & Night Roads)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A stiff, pale or greenish corpse in Qing dynasty official robes, arms outstretched, hopping forward with a talisman on its forehead.", "cultural_significance": "'Hopping corpse' reanimated by restless qi or unfinished business. Reflects anxieties over improper burial away from ancestral home and rigor mortis."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Rigor mortis", "nocturnal shadows", "transported corpses in rural areas"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "skinwalker-yee-naaldlooshii", "name": "Skinwalker (Yee Naaldlooshii)", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "Navajo Folklore", "region": "American Southwest", "era": "", "realm": "Earthly Realm (Deserts & Canyons)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A witch or sorcerer wearing the pelt of a coyote, wolf, or bear to transform into an unsettling, fast-moving animal.", "cultural_significance": "Malevolent shapeshifter capable of mimicry and hexes. Serves as a moral boundary against the misuse of spiritual power and taboo violation."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Coyotes/wolves with mange", "eerie vocalizations echoing in canyons"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "mothman", "name": "Mothman", "aliases": ["The Point Pleasant Winged Entity"], "section": "02 Folklore & Cryptids", "tradition": "Modern American Folklore", "region": "Point Pleasant, West Virginia", "era": "1966–1967", "realm": "Earthly Realm (Industrial Areas & Bridges)", "media": {"poster_image": "Mothman.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Slow fog rolling past steel bridge girders, faint pulsing glow in crimson eyes."}, "lore": {"physical_description": "6-7 feet tall winged humanoid with large, glowing red eyes set directly into its chest/shoulders.", "cultural_significance": "Cryptid/omen figure linked to structural collapse and high-strangeness sightings. Modern urban legend reflecting Cold War anxiety and disaster foreboding."}, "analysis": {"sensory_markers": ["Glowing red eye-shine", "High-pitched shriek"], "physical_correlates": ["Large owls (barred/great horned)", "sandhill cranes illuminated by headlights"], "evidentiary_tier": "folklore_report"}, "testimonials": [{"title": "Point Pleasant Register — Nov 1966 Report (Wikipedia Summary)", "url": "https://en.wikipedia.org/wiki/Mothman", "source_type": "news_report", "date_or_era": "Nov 16, 1966", "credibility_note": "Summary and citation of the earliest widely reported Scarberry–Mallette account."}, {"title": "The Mothman: Migration of a Local Legend (IU ScholarWorks PDF)", "url": "https://scholarworks.iu.edu/journals/index.php/cl/article/download/41747/44362/128005", "source_type": "academic_summary", "date_or_era": "Contemporary", "credibility_note": "Folklore scholarship comparing witness narratives against local press."}]}, {"id": "bigfoot-yeti", "name": "Bigfoot / Yeti", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "North American & Himalayan Folklore", "region": "Pacific Northwest / Himalayas", "era": "", "realm": "Remote Temperate & Alpine Forests", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "7-10 feet tall bipedal ape-like hominid covered in dark brown, reddish, or white fur with large footprints.", "cultural_significance": "Elusive relic hominid cryptid avoiding human contact. Archetype of the 'Wild Man' representing lost connection to untamed wilderness."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Standing bears", "misidentified footprints", "pareidolia in dense timber"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "naga", "name": "Naga", "aliases": [], "section": "02 Folklore & Cryptids", "tradition": "Hindu / Buddhist / Southeast Asian Folklore", "region": "India & Southeast Asia", "era": "", "realm": "Patala (Subterranean Waters & Rivers)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Half-human, half-cobra beings, or massive multi-headed serpents adorned with jewels.", "cultural_significance": "Water-dwelling guardians of treasure, springs, and sacred dharma. Connects terrestrial fertility, monsoon rains, and spiritual protection."}, "analysis": {"sensory_markers": [], "physical_correlates": ["King cobras", "riverine pythons", "subterranean water springs"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "animal-spirit-guides", "name": "Animal Spirit Guides", "aliases": [], "section": "03 Shamanic & Animistic", "tradition": "Various Indigenous Traditions", "region": "Global", "era": "", "realm": "The Spirit World / Astral Plane (An ethereal dimension mirroring nature where animal consciousness resides)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Ethereal, glowing, or larger-than-life versions of physical animals (wolves, bears, eagles, etc.).", "cultural_significance": "Animals representing specific traits, providing guidance. Connects humans to the traits of nature."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "plant-spirits-devas", "name": "Plant Spirits (Devas)", "aliases": [], "section": "03 Shamanic & Animistic", "tradition": "Animism / Amazonian Shamanism", "region": "South America", "era": "", "realm": "The Natural World / Spirit Realm (The hidden, conscious dimension underlying physical flora and fauna)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Luminous humanoid forms, geometric patterns, or the plant itself possessing a face/voice.", "cultural_significance": "The conscious essence or 'teacher' within psychoactive or healing plants. Believed by practitioners to guide the healing process and offer visions."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "ancestral-spirits", "name": "Ancestral Spirits", "aliases": [], "section": "03 Shamanic & Animistic", "tradition": "Global Indigenous / East Asian / African Traditions", "region": "Global", "era": "", "realm": "The Spirit World / Family Shrines", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Intangible presences, dreams, or idealized apparitions of deceased elders and lineage founders.", "cultural_significance": "Deceased family members who watch over, judge, or assist the living. Maintains social continuity, moral accountability, and generational memory."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "place-land-spirits", "name": "Place / Land Spirits (Genius Loci / Kami / Haltija)", "aliases": [], "section": "03 Shamanic & Animistic", "tradition": "Roman / Shinto / Finnish Animism", "region": "Global", "era": "", "realm": "Natural Landmarks (Mountains, Groves, Springs, Hearths)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Invisible ambient presence, or subtle anthropomorphic/animal guardians embedded in a specific landscape.", "cultural_significance": "Localized spirits governing the harmony, fertility, and safety of a specific site. Fosters ecological stewardship, reverence for local geography, and taboo against over-exploitation."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "psychopomps", "name": "Psychopomps (Hermes / Anubis / Charon)", "aliases": [], "section": "03 Shamanic & Animistic", "tradition": "Greek / Egyptian / Cross-Cultural Myth", "region": "Global", "era": "", "realm": "Liminal Thresholds (Crossroads, Rivers of the Dead)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Masked, animal-headed, or cloaked guides (e.g., jackal-headed Anubis, ferryman Charon, winged-sandal Hermes).", "cultural_significance": "Guides who escort newly departed souls from the physical world to the afterlife. Eases human transition anxiety and provides structured ritual closure around death."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "the-greys", "name": "The Greys", "aliases": [], "section": "04 Exo-Terrestrial", "tradition": "1960s Ufology", "region": "Global", "era": "1960s–Present", "realm": "Zeta Reticuli (Alleged) (A binary star system located in the southern constellation of Reticulum)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "3-4 feet tall, grey skin, disproportionately large bulbous heads, slit mouths, massive black eyes.", "cultural_significance": "Usually associated with clinical abductions, observation, and experimentation."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "pleiadians-nordics", "name": "Pleiadians (Nordics)", "aliases": [], "section": "04 Exo-Terrestrial", "tradition": "1950s Contactee Movement", "region": "Global", "era": "1950s–Present", "realm": "Pleiades Star Cluster (An open star cluster located in the constellation of Taurus)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Tall (6-7 feet), human-like, very attractive with blonde hair, pale skin, and striking blue eyes.", "cultural_significance": "Often described in lore as benevolent, highly evolved spiritual guides."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "reptilians", "name": "Reptilians", "aliases": [], "section": "04 Exo-Terrestrial", "tradition": "Conspiracy Theories", "region": "Global", "era": "Modern", "realm": "Alpha Draconis / Hollow Earth (A distant star system, or hidden subterranean caverns within Earth)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "6-8 feet tall, humanoid with green/brown scaly skin, reptilian slit-eyes, sometimes possessing tails or wings.", "cultural_significance": "Humanoid reptiles, shape-shifters. Deeply rooted in modern conspiracy theories; alleged to secretly control society."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "mantis-beings", "name": "Mantis Beings", "aliases": [], "section": "04 Exo-Terrestrial", "tradition": "Modern Abduction / DMT Lore", "region": "Global", "era": "1980s–Present", "realm": "Unknown / Interdimensional", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "6-8 feet tall insectoid beings resembling praying mantises with triangular heads, large angled eyes, and folded forearms.", "cultural_significance": "Often depicted as overseeing abductee procedures, communicating telepathically. Archetype of hyper-rational, alien intelligence detached from human emotion."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "tall-whites", "name": "Tall Whites", "aliases": [], "section": "04 Exo-Terrestrial", "tradition": "Modern Military-Folklore / Ufology", "region": "Nellis Air Force Base / Desert Lore", "era": "Cold War–Present", "realm": "Alleged Earth Bases / Distant Star Systems", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "6-7+ feet tall, chalk-white skin, slender build, large wrap-around eyes, often wearing protective suits or white hair.", "cultural_significance": "Allegedly secretive, diplomatic, and long-lived visitors interacting with military sites. Reflects Cold War secrecy and fear of hidden, technologically superior agreements."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "men-in-black-mib", "name": "Men in Black (MIB)", "aliases": [], "section": "04 Exo-Terrestrial", "tradition": "1950s–Present Ufology & Urban Legend", "region": "Global (primarily North America)", "era": "1950s–Present", "realm": "Liminal Urban Spaces / Witness Doorsteps", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Pale, uncanny men in outdated black suits, sunglasses, and hats, driving vintage black sedans; robotic or awkward speech.", "cultural_significance": "Silencers/intimidators who warn UFO witnesses not to speak of their sightings. Bridges modern ufology with folklore tricksters and distrust of covert state authority."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "shadow-people", "name": "Shadow People (The Guardian)", "aliases": ["Shadow Figures", "Sleep Paralysis Intruders"], "section": "05 Altered States", "tradition": "Sleep Paralysis / Hypnagogia", "region": "Global", "era": "Historical to Present", "realm": "Hypnagogic State / Sleep Environment (The liminal sensory space between wakefulness and sleep in one's own bedroom)", "media": {"poster_image": "Shadow People.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Subtle static shimmer along silhouette edges in a dim bedroom doorway."}, "lore": {"physical_description": "2D or 3D pitch-black silhouettes, featureless human shapes, sometimes wearing hats or cloaks, with red or blank eyes.", "cultural_significance": "Dark silhouettes, static shapes, feeling of heavy dread. The brain's 'fight or flight' response projecting primal fear into a visual hallucination."}, "analysis": {"sensory_markers": ["Heavy dread", "Chest pressure", "Auditory buzzing or static"], "physical_correlates": ["Sleep deprivation", "REM intrusion", "amygdala hyper-activation in supine sleep"], "evidentiary_tier": "folklore_report"}, "testimonials": [{"title": "Sleep Paralysis 'Ghostly Bedroom Intruder' Study (Frontiers)", "url": "https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2017.00092/full", "source_type": "academic_summary", "date_or_era": "2017", "credibility_note": "Peer-reviewed neurocognitive framing of sensed-presence intruder episodes."}, {"title": "Men Fear Most What They Cannot See (PubMed)", "url": "https://pubmed.ncbi.nlm.nih.gov/33573871/", "source_type": "academic_summary", "date_or_era": "2021", "credibility_note": "Medical hypotheses literature entry on faceless shadow-people reports."}]}, {"id": "thought-forms-tulpas", "name": "Thought-Forms (Tulpas)", "aliases": [], "section": "05 Altered States", "tradition": "Lucid Dreaming / Deep Meditation", "region": "Global", "era": "", "realm": "The Mind / Internal Dreamscapes (The subjective, highly malleable psychological space of the individual's consciousness)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Entirely subjective; can perfectly mimic a human being, an animal, or a fictional character based on thought.", "cultural_significance": "Varies entirely based on the practitioner's expectation. Subconscious projections; parts of the human psyche personified into characters."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Focused meditation", "cognitive dissociation", "lucid dreaming autosuggestion"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "light-beings-guides", "name": "Light Beings (Guides)", "aliases": [], "section": "05 Altered States", "tradition": "Out-of-Body Experiences (OBEs) / NDEs", "region": "Global", "era": "", "realm": "The Astral Plane / NDE Dimensions (A perceived non-physical dimension encountered when consciousness detaches from the body)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Formless or vaguely humanoid shapes composed entirely of brilliant, warm, radiating light or geometric patterns.", "cultural_significance": "Glowing forms, geometric patterns, deceased loved ones. The brain projecting comforting archetypes or memories to self-soothe during profound neurological shifts."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Hypoxia", "endorphin surge", "temporal-parietal junction stimulation during NDE/OBE"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "machine-elves-dmt-entities", "name": "Machine Elves / DMT Entities", "aliases": [], "section": "05 Altered States", "tradition": "Psychedelic / DMT Altered States", "region": "Global", "era": "Modern", "realm": "Hyper-geometric, non-Euclidean hyperspace", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Rapidly shifting, jewel-like, elfin or clockwork geometric beings singing or presenting impossible objects.", "cultural_significance": "Autonomous, playful, hyper-intelligent entities communicating visually or telepathically. Radical visual-cortex pattern amplification and default-mode network disruption."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Endogenous/exogenous tryptamine binding (5-HT2A receptors)", "sensory gating collapse"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "the-hat-man", "name": "The Hat Man", "aliases": [], "section": "05 Altered States", "tradition": "Sleep Paralysis / Severe Hypnagogia", "region": "Global", "era": "Modern", "realm": "Bedroom Doorways & Bedside (Liminal Space)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Tall, featureless pitch-black silhouette distinctly wearing a wide-brimmed fedora or trench coat.", "cultural_significance": "Specific recurring archetype of Shadow People associated with dread and silent observation. Shared cultural iconography amplified by social media shaping hypnagogic fear hallucinations."}, "analysis": {"sensory_markers": [], "physical_correlates": ["REM atonia", "supine sleep position", "disrupted sleep-wake transitions"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "the-old-hag", "name": "The Old Hag", "aliases": [], "section": "05 Altered States", "tradition": "Sleep Paralysis / Folk Nightmares", "region": "Global", "era": "Historical to Present", "realm": "Sitting directly on the sleeper's chest", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A gnarled, heavy, malevolent old woman (or crone) pressing down on the torso, preventing breath or movement.", "cultural_significance": "Classic physical-pressure entity experienced globally across pre-modern cultures. Direct somatic hallucination of paralyzed intercostal chest muscles during REM sleep."}, "analysis": {"sensory_markers": ["Chest pressure"], "physical_correlates": ["Sleep paralysis chest pressure", "apnea", "hypoxia", "panic response"], "evidentiary_tier": "folklore_report"}, "testimonials": []}, {"id": "heaven-paradise", "name": "Heaven / Paradise", "aliases": [], "section": "06 Mythological Realms", "tradition": "Christianity / Judaism / Islam", "region": "Middle East / Global", "era": "", "realm": "Celestial Realm", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Abode of God, angels, and the righteous dead.", "cultural_significance": "The ultimate destination for eternal reward and communion with the divine."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "hell-jahannam-gehenna", "name": "Hell / Jahannam / Gehenna", "aliases": [], "section": "06 Mythological Realms", "tradition": "Christianity / Islam / Judaism", "region": "Middle East / Global", "era": "", "realm": "Underworld / Abyss", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A realm of fire, suffering, and separation from God.", "cultural_significance": "Destination for the wicked; serves as eternal or temporary punishment."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "mount-olympus", "name": "Mount Olympus", "aliases": [], "section": "06 Mythological Realms", "tradition": "Greek Mythology", "region": "Ancient Mediterranean", "era": "", "realm": "Celestial Mountain", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A celestial mountain above the clouds.", "cultural_significance": "The fortified palace and home of the twelve Olympian gods."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "the-underworld-hades", "name": "The Underworld (Hades)", "aliases": [], "section": "06 Mythological Realms", "tradition": "Greek Mythology", "region": "Ancient Mediterranean", "era": "", "realm": "Subterranean Realm", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Subterranean realm of the dead, containing Tartarus and Elysium.", "cultural_significance": "Houses all departed souls, with specific regions for punishment or reward."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "duat", "name": "Duat", "aliases": [], "section": "06 Mythological Realms", "tradition": "Ancient Egyptian", "region": "Egypt", "era": "", "realm": "Underworld", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "The realm of the dead and rebirth.", "cultural_significance": "Where the sun god Ra travels at night and souls are judged by Osiris."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "aaru-field-of-reeds", "name": "Aaru (Field of Reeds)", "aliases": [], "section": "06 Mythological Realms", "tradition": "Ancient Egyptian", "region": "Egypt", "era": "", "realm": "Heavenly Paradise", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A heavenly paradise resembling the Nile delta.", "cultural_significance": "Eternal resting place for souls whose hearts were lighter than a feather."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "tian-heaven", "name": "Tian (Heaven)", "aliases": [], "section": "06 Mythological Realms", "tradition": "Chinese Folk Religion", "region": "China", "era": "", "realm": "Celestial Sphere", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "The celestial sphere above.", "cultural_significance": "Home to the Jade Emperor and the heavenly bureaucracy."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "diyu", "name": "Diyu", "aliases": [], "section": "06 Mythological Realms", "tradition": "Chinese Mythology", "region": "China", "era": "", "realm": "Subterranean Courts", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A subterranean maze of courts and levels.", "cultural_significance": "Purgatory where souls atone for earthly sins before reincarnation."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "valhalla-asgard-helheim", "name": "Valhalla / Asgard / Helheim", "aliases": [], "section": "06 Mythological Realms", "tradition": "Norse Mythology", "region": "Ancient Scandinavia", "era": "", "realm": "Cosmological Realms", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "The hall of slain warriors (Valhalla), celestial stronghold (Asgard), and misty underworld (Helheim).", "cultural_significance": "Sorts the dead by mode of death (battle vs. natural causes) leading toward Ragnarök."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "xibalba", "name": "Xibalba", "aliases": [], "section": "06 Mythological Realms", "tradition": "Maya Mythology", "region": "Mesoamerica", "era": "", "realm": "Underworld", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "The subterranean 'Place of Fear' ruled by the Twelve Lords of Death, filled with rivers of blood and trials.", "cultural_significance": "Underworld realm of decay, disease, and testing of heroic souls."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "tir-na-nog-otherworld", "name": "Tír na nÓg / Otherworld", "aliases": [], "section": "06 Mythological Realms", "tradition": "Celtic (Irish) Mythology", "region": "Ancient Ireland", "era": "", "realm": "Parallel Island / Subterranean Realm", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "An island paradise of eternal youth, music, and feasting across the western sea or beneath hills.", "cultural_significance": "Parallel fairy realm where time moves differently from the mortal world."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "naraka-bardo", "name": "Naraka / Bardo", "aliases": [], "section": "06 Mythological Realms", "tradition": "Buddhism", "region": "India / East Asia", "era": "", "realm": "Intermediate / Karmic Realms", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Temporary realms of karmic purification (Naraka) and the intermediate state between death and rebirth (Bardo).", "cultural_significance": "Transitional cosmological stages for processing karma and consciousness."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "vaikuntha-swarga", "name": "Vaikuntha / Swarga", "aliases": [], "section": "06 Mythological Realms", "tradition": "Hinduism", "region": "India", "era": "", "realm": "Celestial Realms", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "The supreme eternal abode of Vishnu (Vaikuntha) and the temporary heavenly realm of Indra (Swarga).", "cultural_significance": "Differentiates temporary heavenly reward from ultimate spiritual liberation (Moksha)."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "hollow-earth-agartha", "name": "Hollow Earth / Agartha", "aliases": [], "section": "06 Mythological Realms", "tradition": "Modern Esoteric / Conspiracy Lore", "region": "Global", "era": "Modern", "realm": "Subterranean Planet Interior", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A hypothetical subterranean world or cavern network lit by an inner sun inside the planet.", "cultural_significance": "Mythic refuge for lost civilizations, advanced technology, and hidden spiritual masters."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "archangel-michael-mikail", "name": "Archangel Michael / Mika'il", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Christianity / Judaism / Islam", "region": "Middle East / Global", "era": "", "realm": "Heaven (The transcendent, eternal abode of the divine)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A majestic, winged warrior in shining armor holding a flaming sword or a pair of scales.", "cultural_significance": "Warrior / Protector. Leader of the heavenly host, protector against spiritual evil, and provider of nourishment."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "archangel-raphael", "name": "Archangel Raphael", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Christianity / Judaism", "region": "Middle East / Global", "era": "", "realm": "Heaven (The transcendent, eternal abode of the divine)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A gentle winged figure, often depicted holding a traveler's staff, a fish, or a medicinal flask.", "cultural_significance": "Divine Healer. Associated with healing, travelers, and medical practitioners."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "azrael-izrail", "name": "Azrael / Izrail", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Islam / Judaism", "region": "Middle East / Global", "era": "", "realm": "Heaven / The Boundary (The liminal threshold between the living world and the afterlife)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A cosmic entity of immense size with 4,000 wings and a body formed by countless eyes and tongues.", "cultural_significance": "Angel of Death. Responsible for separating the soul from the body upon death."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "israfil", "name": "Israfil", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Islam", "region": "Middle East / Global", "era": "", "realm": "Heaven (The transcendent, eternal abode of the divine)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A colossal, four-winged angel whose feet are under the earth and head reaches the divine throne, holding a horn.", "cultural_significance": "Angel of the Trumpet. Will blow the trumpet from a holy rock in Jerusalem to signal the Day of Resurrection."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "amesha-spentas", "name": "Amesha Spentas", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Zoroastrianism", "region": "Ancient Persia", "era": "", "realm": "Garothman (Heaven) (The realm of eternal light, joy, and divine harmony)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Often depicted abstractly as luminous divine sparks or as regal, glowing figures associated with natural elements.", "cultural_significance": "Divine Sparks / Archangels. Six divine entities emanating from Ahura Mazda, representing moral concepts and protecting elements."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "devas-devatas", "name": "Devas / Devatas", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Hinduism / Buddhism", "region": "India / East Asia", "era": "", "realm": "Devaloka (Heavenly Realms) (Higher planes of light and sensual pleasure in the karmic cycle)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Radiant, beautiful, human-like beings adorned in celestial silks and jewels, glowing with inner light.", "cultural_significance": "Celestial Beings. Beings of light inhabiting higher realms; often serve as messengers, guardians, or nature spirits."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "malakhim", "name": "Malakhim", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Judaism", "region": "Middle East / Global", "era": "", "realm": "Heaven (The transcendent, eternal abode of the divine)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "In biblical visions, ranges from normal-looking humans to terrifying beings with multiple faces, wheels of fire, and wings.", "cultural_significance": "Messengers of God. The general term for angels in the Hebrew Bible, fulfilling God's commands on Earth."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "angel-moroni", "name": "Angel Moroni", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Mormonism", "region": "North America", "era": "19th Century", "realm": "Celestial Kingdom (The highest of the three degrees of glory in Latter-day Saint theology)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A resurrected being in a glorified human form wearing a glowing white robe, often depicted holding a golden trumpet.", "cultural_significance": "Prophet / Heavenly Messenger. Revealed the golden plates to Joseph Smith; iconic symbol of the Latter Day Saint movement."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "yazatas", "name": "Yazatas", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Zoroastrianism", "region": "Ancient Persia", "era": "", "realm": "Heavenly Realm (The spiritual planes inhabited by divine emanations and helpers)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Luminous, abstract divine beings or idealized human figures embodying specific virtues and elements.", "cultural_significance": "'Worthy of Worship'. Similar to guardian angels or patron saints, assisting the Amesha Spentas and Ahura Mazda."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "fallen-angels-watchers-grigori", "name": "Fallen Angels / Watchers (Grigori)", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Judaism (Book of Enoch) / Apocrypha", "region": "Middle East", "era": "", "realm": "Mount Hermon / Earthly Realm", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Towering celestial beings who descended to Earth, taking human mates and teaching forbidden arts.", "cultural_significance": "Rebellious Messengers / Culture-Bringers. Taught metallurgy, astrology, and cosmetics; triggered the Great Flood lore."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "valkyries", "name": "Valkyries", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Norse Mythology", "region": "Ancient Scandinavia", "era": "", "realm": "Valhalla / Battlefields", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Armored, winged or horse-riding warrior maidens carrying spears and shields.", "cultural_significance": "Soul-Choosers / Psychopomps. Select half of those slain in battle to escort to Odin's hall, Valhalla."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "seraphim-cherubim-ophanim", "name": "Seraphim / Cherubim / Ophanim", "aliases": [], "section": "07 Angelic & Messengers", "tradition": "Judaism / Christianity", "region": "Middle East / Global", "era": "", "realm": "Heavenly Throne Room", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Six-winged fiery beings (Seraphim), four-faced winged guardians (Cherubim), and interlocking eye-covered wheels of fire (Ophanim).", "cultural_significance": "Throne-Bearers / Cosmic Guardians. Non-humanoid, awe-inspiring celestial orders surrounding the divine throne."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "1934-yingkou-dragon-skeleton", "name": "1934 Yingkou 'Dragon' Skeleton", "aliases": ["Cloud Dragon (Lóng) cross-reference"], "section": "08 Misattributed Remains", "tradition": "Chinese Press / Folklore Cross-Reference", "region": "Liao River, Liaoning, China", "era": "August 1934", "realm": "Coastal-Estuarine / Liao River", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Large skeletal remains photographed in 1934, initially reported as a fallen dragon with horns.", "cultural_significance": "Newspaper photos and storm-dragon lore; later investigations point to stranded baleen/cetacean remains (with jaws reassembled backward as horns), connected to the broader longgu (fossil) apothecary tradition."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Stranded baleen/cetacean remains", "longgu fossil apothecary tradition"], "evidentiary_tier": "disputed_physical"}, "testimonials": []}, {"id": "fiji-mermaid", "name": "Fiji Mermaid", "aliases": ["Feejee Mermaid"], "section": "08 Misattributed Remains", "tradition": "Merfolk / Sirens Cross-Reference", "region": "Pacific / P.T. Barnum Sideshows", "era": "19th Century", "realm": "Sideshow / Taxidermy Hoax", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Mummified composite stitching the head and torso of a monkey onto the tail of a large fish.", "cultural_significance": "Fabricated Composite / Hoax. Drove Western sideshow mermaid fascination."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Taxidermy composite hoax"], "evidentiary_tier": "debunked"}, "testimonials": []}, {"id": "cyclops-skulls", "name": "Cyclops Skulls", "aliases": ["Palaeoloxodon falconeri"], "section": "08 Misattributed Remains", "tradition": "Cyclops Myth Cross-Reference", "region": "Ancient Mediterranean (Sicily, Crete, Greece)", "era": "Antiquity", "realm": "Limestone Caves / Fossil Beds", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Dwarf elephant skulls (Palaeoloxodon falconeri) featuring a large central nasal cavity.", "cultural_significance": "Misidentified Fossil Remains. Large central nasal cavity is easily mistaken for a single giant eye socket."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Dwarf elephant fossil skulls (Palaeoloxodon falconeri)"], "evidentiary_tier": "debunked"}, "testimonials": []}, {"id": "griffin-lore", "name": "Griffin Lore", "aliases": ["Protoceratops"], "section": "08 Misattributed Remains", "tradition": "Griffin Myth Cross-Reference", "region": "Ancient Scythia / Central Asia (Gobi Desert)", "era": "Antiquity", "realm": "Gold-bearing Silk Road Deserts", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "Beaked skull, four legs, and bony frill (Protoceratops dinosaur skeletons).", "cultural_significance": "Misidentified Fossil Remains. Proposed link between Protoceratops fossils found along Silk Road deserts and eagle-lion griffin myths."}, "analysis": {"sensory_markers": [], "physical_correlates": ["Protoceratops dinosaur skeletons"], "evidentiary_tier": "disputed_physical"}, "testimonials": []}, {"id": "leviathan", "name": "Leviathan", "aliases": [], "section": "09 Primordial Chaos Beasts", "tradition": "Judaism / Ancient Near East", "region": "Ancient Levant / Mediterranean", "era": "", "realm": "The Primordial Deep / Abyssal Sea", "media": {"poster_image": "Leviathan.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Deep-sea light rays ripple across armored scales as steam drifts from jaws."}, "lore": {"physical_description": "A colossal, armored sea serpent or dragon with impenetrable scales, glowing eyes, and fire/smoke from its jaws.", "cultural_significance": "Chaos Sea Monster. Embodies untamed cosmic chaos; its eventual defeat affirms divine sovereignty over creation."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "tiamat", "name": "Tiamat", "aliases": [], "section": "09 Primordial Chaos Beasts", "tradition": "Mesopotamian (Babylonian) Mythology", "region": "Ancient Babylon", "era": "", "realm": "The Saltwater Primordial Ocean", "media": {"poster_image": "Tiamat.jpg", "gif_url": "", "gif_status": "none", "gif_motion_prompt": "Storm waves crash beneath cosmic nebulae as iridescent scales catch starlight."}, "lore": {"physical_description": "A vast dragon-like or serpentine primordial goddess of chaos, mothering monstrous offspring.", "cultural_significance": "Primordial Chaos Mother. Slain by Marduk, who splits her body to form the heavens and the earth (Enuma Elish)."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "jormungandr", "name": "Jörmungandr", "aliases": ["Midgard Serpent"], "section": "09 Primordial Chaos Beasts", "tradition": "Norse Mythology", "region": "Ancient Scandinavia", "era": "", "realm": "The Encircling World Ocean (Midgard)", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A sea serpent so massive it encircles the entire earth and grasps its own tail.", "cultural_significance": "World Serpent / Eschatological Beast. Mortal enemy of Thor; its release signals the onset of Ragnarök."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}, {"id": "apep-apophis", "name": "Apep (Apophis)", "aliases": [], "section": "09 Primordial Chaos Beasts", "tradition": "Ancient Egyptian Mythology", "region": "Ancient Egypt", "era": "", "realm": "The Duat / Edge of Creation", "media": {"poster_image": "", "gif_url": "", "gif_status": "none", "gif_motion_prompt": ""}, "lore": {"physical_description": "A giant, writhing dark serpent residing beneath the horizon in the underworld.", "cultural_significance": "Serpent of Chaos (Isfet). Attempts daily to swallow the sun god Ra's solar barque, representing entropy and darkness."}, "analysis": {"sensory_markers": [], "physical_correlates": [], "evidentiary_tier": "mythic"}, "testimonials": []}];
+
+    let entities = loadEntities();
+    let activeSection = "All";
+    let gifOnly = false;
+    let editingId = null;
+    let lbEntity = null;
+    let lbShowGif = false;
+
+    function loadEntities() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(SEED_ENTITIES));
+    }
+    function saveEntities() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entities));
+    }
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    function isUrl(s) { return /^https?:\/\//i.test(s || "") || /^data:image\//i.test(s || ""); }
+
+    function renderPills() {
+      const el = document.getElementById("sectionPills");
+      el.innerHTML = SECTIONS.map((s) =>
+        `<button class="pill ${activeSection === s ? "active-pill" : ""}" onclick="setSection('${esc(s)}')">${esc(s)}</button>`
+      ).join("");
+    }
+    window.setSection = (s) => { activeSection = s; renderPills(); renderList(); };
+
+    function renderList() {
+      const q = document.getElementById("search").value.trim().toLowerCase();
+      const tier = document.getElementById("tierFilter").value;
+      const filtered = entities.filter((e) => {
+        const hay = JSON.stringify(e).toLowerCase();
+        return (!q || hay.includes(q))
+          && (activeSection === "All" || e.section === activeSection)
+          && (tier === "all" || (e.analysis?.evidentiary_tier || "") === tier)
+          && (!gifOnly || e.media?.gif_status === "ready");
+      });
+      document.getElementById("countBadge").textContent = `${filtered.length} / ${entities.length} entries`;
+
+      document.getElementById("list").innerHTML = filtered.map((e) => {
+        const imgUrl = e.media?.gif_status === "ready" && isUrl(e.media?.gif_url) ? e.media.gif_url : (isUrl(e.media?.poster_image) ? e.media.poster_image : "");
+        const tierVal = e.analysis?.evidentiary_tier || "mythic";
+        const gifStatus = e.media?.gif_status || "none";
+        const tCount = (e.testimonials || []).length;
+        return `
+          <article class="card">
+            <div class="card-top">
+              <div class="thumb" onclick="openLightbox('${esc(e.id)}')">
+                ${imgUrl ? `<img src="${esc(imgUrl)}" alt="${esc(e.name)}" loading="lazy" />` : `<span>${esc(e.media?.poster_image || "No Image")}</span>`}
+                ${gifStatus === "ready" ? `<span class="gif-badge">GIF</span>` : ""}
+              </div>
+              <div>
+                <h2 class="card-title">${esc(e.name)}</h2>
+                <div class="sub">${esc(e.region || "Unknown region")} · ${esc(e.era || "Unspecified era")}</div>
+                <div class="badges">
+                  <span class="badge">${esc(e.section)}</span>
+                  <span class="badge tier-${esc(tierVal)}">${esc(tierVal)}</span>
+                  <span class="badge gif-${esc(gifStatus)}">GIF: ${esc(gifStatus)}</span>
+                </div>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button onclick="toggleDetails('${esc(e.id)}')">Expand (${tCount} links)</button>
+              <button onclick="openEditor('${esc(e.id)}')">Edit</button>
+            </div>
+            <div id="det-${esc(e.id)}" class="details">
+              <h3>Description & Significance</h3>
+              <p>${esc(e.lore?.physical_description || "—")}</p>
+              <p style="color:var(--muted);">${esc(e.lore?.cultural_significance || "")}</p>
+              ${e.analysis?.sensory_markers?.length ? `<h3>Sensory Markers</h3><ul>${e.analysis.sensory_markers.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
+              ${e.analysis?.physical_correlates?.length ? `<h3>Physical Correlates</h3><ul>${e.analysis.physical_correlates.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
+              <h3>Witness Testimonials & Sources (${tCount})</h3>
+              ${tCount ? e.testimonials.map((t) => `
+                <div class="testimonial">
+                  ${isUrl(t.url) ? `<a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">${esc(t.title || t.url)} ↗</a>` : `<strong>${esc(t.title)}</strong>`}
+                  <div style="margin-top:3px; display:flex; gap:5px; flex-wrap:wrap;">
+                    <span class="badge">${esc(t.source_type || "source")}</span>
+                    ${t.date_or_era ? `<span class="badge">${esc(t.date_or_era)}</span>` : ""}
+                  </div>
+                  ${t.credibility_note ? `<div style="color:var(--muted); font-size:0.8rem; margin-top:4px;">${esc(t.credibility_note)}</div>` : ""}
+                </div>
+              `).join("") : `<p style="color:var(--muted);">No testimonial links added yet. Click <strong>Edit</strong> to add one.</p>`}
+            </div>
+          </article>
+        `;
+      }).join("") || `<p style="color:var(--muted); grid-column:1/-1;">No entries match your current filter.</p>`;
+    }
+
+    window.toggleDetails = (id) => document.getElementById(`det-${id}`)?.classList.toggle("open");
+
+    window.openLightbox = (id) => {
+      lbEntity = entities.find((e) => e.id === id);
+      if (!lbEntity) return;
+      lbShowGif = lbEntity.media?.gif_status === "ready";
+      renderLightbox();
+      document.getElementById("lightboxBackdrop").classList.add("open");
+    };
+    window.closeLightbox = () => document.getElementById("lightboxBackdrop").classList.remove("open");
+    window.toggleLightboxMode = () => { lbShowGif = !lbShowGif; renderLightbox(); };
+
+    function renderLightbox() {
+      document.getElementById("lbTitle").textContent = lbEntity.name;
+      const src = lbShowGif ? lbEntity.media?.gif_url : lbEntity.media?.poster_image;
+      const box = document.getElementById("lbMedia");
+      box.innerHTML = isUrl(src)
+        ? `<img src="${esc(src)}" alt="${esc(lbEntity.name)}" />`
+        : `<div><strong>${lbShowGif ? "GIF Slot" : "Poster Slot"}</strong><br/>${esc(src || "No URL/file attached yet — click Edit to paste one.")}</div>`;
+      document.getElementById("lbMeta").textContent = `${lbEntity.section} · GIF status: ${lbEntity.media?.gif_status || "none"}`;
+      document.getElementById("lbMotion").textContent = `Planned GIF motion: ${lbEntity.media?.gif_motion_prompt || "None specified yet."}`;
+      document.getElementById("lbToggleBtn").textContent = lbShowGif ? "Show Poster Slot" : "Show GIF Slot";
+    }
+
+    function addTestimonialRow(t = {}) {
+      const div = document.createElement("div");
+      div.className = "t-row";
+      div.innerHTML = `
+        <input class="t-title" placeholder="Source / Testimonial title" value="${esc(t.title || "")}" />
+        <input class="t-url" placeholder="https://... (optional)" value="${esc(t.url || "")}" />
+        <button type="button" class="danger" onclick="this.parentElement.remove()">Remove</button>
+        <select class="t-type">
+          ${["primary_archive","academic_summary","news_report","oral_history","forum_anecdote","video_interview"].map((st) =>
+            `<option value="${st}" ${(t.source_type === st ? "selected" : "")}>${st}</option>`
+          ).join("")}
+        </select>
+        <input class="t-date" placeholder="Date / Era" value="${esc(t.date_or_era || "")}" />
+        <input class="t-note full" placeholder="Credibility note" value="${esc(t.credibility_note || "")}" />
+      `;
+      document.getElementById("tContainer").appendChild(div);
+    }
+
+    window.openEditor = (id) => {
+      editingId = id;
+      const e = id ? entities.find((x) => x.id === id) : null;
+      document.getElementById("edTitle").textContent = e ? `Edit: ${e.name}` : "Add New Entity";
+      document.getElementById("deleteBtn").style.display = e ? "inline-block" : "none";
+      document.getElementById("fName").value = e?.name || "";
+      document.getElementById("fAliases").value = (e?.aliases || []).join(", ");
+      document.getElementById("fSection").value = e?.section || "01 Cosmic & Deified";
+      document.getElementById("fTier").value = e?.analysis?.evidentiary_tier || "mythic";
+      document.getElementById("fTradition").value = e?.tradition || "";
+      document.getElementById("fRegion").value = e?.region || "";
+      document.getElementById("fEra").value = e?.era || "";
+      document.getElementById("fRealm").value = e?.realm || "";
+      document.getElementById("fDesc").value = e?.lore?.physical_description || "";
+      document.getElementById("fCulture").value = e?.lore?.cultural_significance || "";
+      document.getElementById("fPoster").value = e?.media?.poster_image || "";
+      document.getElementById("fGif").value = e?.media?.gif_url || "";
+      document.getElementById("fGifStatus").value = e?.media?.gif_status || "none";
+      document.getElementById("fMotion").value = e?.media?.gif_motion_prompt || "";
+      document.getElementById("fSensory").value = (e?.analysis?.sensory_markers || []).join(", ");
+      document.getElementById("fPhysical").value = (e?.analysis?.physical_correlates || []).join(", ");
+      const tc = document.getElementById("tContainer");
+      tc.innerHTML = "";
+      (e?.testimonials || []).forEach((t) => addTestimonialRow(t));
+      document.getElementById("editorBackdrop").classList.add("open");
+    };
+    window.closeEditor = () => document.getElementById("editorBackdrop").classList.remove("open");
+
+    document.getElementById("editorForm").onsubmit = (ev) => {
+      ev.preventDefault();
+      const name = document.getElementById("fName").value.trim();
+      const splitCsv = (id) => document.getElementById(id).value.split(",").map((s) => s.trim()).filter(Boolean);
+      const testimonials = Array.from(document.querySelectorAll("#tContainer .t-row")).map((row) => ({
+        title: row.querySelector(".t-title").value.trim(),
+        url: row.querySelector(".t-url").value.trim(),
+        source_type: row.querySelector(".t-type").value,
+        date_or_era: row.querySelector(".t-date").value.trim(),
+        credibility_note: row.querySelector(".t-note").value.trim()
+      })).filter((t) => t.title || t.url);
+
+      const obj = {
+        id: editingId || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") + "-" + Date.now().toString(36).slice(-3),
+        name,
+        aliases: splitCsv("fAliases"),
+        section: document.getElementById("fSection").value,
+        tradition: document.getElementById("fTradition").value.trim(),
+        region: document.getElementById("fRegion").value.trim(),
+        era: document.getElementById("fEra").value.trim(),
+        realm: document.getElementById("fRealm").value.trim(),
+        media: {
+          poster_image: document.getElementById("fPoster").value.trim(),
+          gif_url: document.getElementById("fGif").value.trim(),
+          gif_status: document.getElementById("fGifStatus").value,
+          gif_motion_prompt: document.getElementById("fMotion").value.trim()
+        },
+        lore: {
+          physical_description: document.getElementById("fDesc").value.trim(),
+          cultural_significance: document.getElementById("fCulture").value.trim()
+        },
+        analysis: {
+          sensory_markers: splitCsv("fSensory"),
+          physical_correlates: splitCsv("fPhysical"),
+          evidentiary_tier: document.getElementById("fTier").value
+        },
+        testimonials
+      };
+      if (editingId) {
+        const idx = entities.findIndex((x) => x.id === editingId);
+        if (idx >= 0) entities[idx] = obj;
+      } else {
+        entities.unshift(obj);
+      }
+      saveEntities();
+      closeEditor();
+      renderList();
+    };
+
+    window.deleteCurrent = () => {
+      if (!editingId) return;
+      entities = entities.filter((x) => x.id !== editingId);
+      saveEntities();
+      closeEditor();
+      renderList();
+    };
+
+    window.exportJson = () => {
+      const blob = new Blob([JSON.stringify(entities, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "the-database-v9.json";
+      a.click();
+    };
+
+    document.getElementById("importFile").onchange = async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (Array.isArray(data)) {
+          entities = data;
+          saveEntities();
+          renderList();
+        }
+      } catch (err) {
+        alert("Invalid JSON file.");
+      }
+      ev.target.value = "";
+    };
+
+    document.getElementById("search").addEventListener("input", renderList);
+    document.getElementById("tierFilter").addEventListener("change", renderList);
+    document.getElementById("gifOnlyBtn").onclick = (ev) => {
+      gifOnly = !gifOnly;
+      ev.target.classList.toggle("active-pill", gifOnly);
+      renderList();
+    };
+
+    renderPills();
+    renderList();
+  </script>
+</body>
+</html>
